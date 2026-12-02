@@ -19,3 +19,18 @@ for (const [name, files] of Object.entries(BUNDLES)) {
 	writeFileSync(`public/css/${name}`, out);
 	console.log(name, out.length, 'bytes');
 }
+
+/* Gắn ?v=<hash nội dung> vào link CSS gộp trong các trang HTML để trình duyệt/Cloudflare không giữ bản cũ. */
+import { readdirSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+for (const name of Object.keys(BUNDLES)) {
+	const v = createHash('sha1').update(readFileSync(`public/css/${name}`)).digest('hex').slice(0, 8);
+	const re = new RegExp(`/css/${name.replace(/\./g, '\\.')}(\\?v=[0-9a-f]+)?"`, 'g');
+	for (const f of readdirSync('public').filter((x) => x.endsWith('.html'))) {
+		const s = readFileSync(`public/${f}`, 'utf8');
+		const n = s.replace(re, `/css/${name}?v=${v}"`);
+		if (n !== s) {
+			writeFileSync(`public/${f}`, n);
+		}
+	}
+}
