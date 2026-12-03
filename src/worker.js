@@ -128,7 +128,31 @@ function ensureSchema(env) {
 		throw new HttpError(500, 'Chưa gắn database D1 với tên binding là DB.');
 	}
 	if (!schemaReady) {
-		schemaReady = env.DB.batch(SCHEMA.map(sql => env.DB.prepare(sql)))
+		/* Mỗi isolate mới từng chạy lại hàng chục lệnh ALTER/CREATE (mỗi lệnh một vòng gọi D1, tốn vài giây).
+			Nay ghi dấu phiên bản cấu trúc vào bảng schema_meta: đã đúng phiên bản thì chỉ tốn 1 truy vấn. */
+		const ver = 'r1:' + schemaHash(JSON.stringify([SCHEMA, COLUMNS, LATE_COLUMNS]));
+		schemaReady = env.DB.prepare("SELECT value FROM schema_meta WHERE key = 'v'").first('value').catch(() => null)
+			.then(cur => cur === ver ? null : fullSchema(env).then(() => env.DB.batch([
+				env.DB.prepare('CREATE TABLE IF NOT EXISTS schema_meta (key TEXT PRIMARY KEY, value TEXT)'),
+				env.DB.prepare("INSERT OR REPLACE INTO schema_meta (key, value) VALUES ('v', ?1)").bind(ver)
+			])))
+			.catch(err => {
+				schemaReady = null;
+				throw err;
+			});
+	}
+	return schemaReady;
+}
+function schemaHash(str) {
+	let h = 5381;
+	for (let i = 0; i < str.length; i++) {
+		h = ((h << 5) + h + str.charCodeAt(i)) | 0;
+	}
+	return (h >>> 0).toString(36);
+}
+function fullSchema(env) {
+	{
+		return env.DB.batch(SCHEMA.map(sql => env.DB.prepare(sql)))
 			// CSDL cũ chưa có cột user_id (đơn gắn với tài khoản): thêm vào, lỗi "đã có cột" thì bỏ qua
 			.then(() => addColumns(env, COLUMNS))
 			.then(() => env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_messages_session ON messages(session_id, id)').run())
@@ -138,13 +162,8 @@ function ensureSchema(env) {
 			.then(() => env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_bookings_user ON bookings(user_id)').run())
 			.then(() => seedTours(env))
 			.then(() => seedDestinations(env))
-			.then(() => purgeDeletedUsers(env).catch(() => {}))
-			.catch(err => {
-			schemaReady = null;
-			throw err;
-		});
+			.then(() => purgeDeletedUsers(env).catch(() => {}));
 	}
-	return schemaReady;
 }
 
 /* Tin nhắn cũ (trước khi có phiên) gom thành một phiên cho mỗi khách. Chạy lại nhiều lần vẫn an toàn:
