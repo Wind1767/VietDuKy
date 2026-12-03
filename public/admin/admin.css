@@ -6774,3 +6774,16 @@ body:not(.v-enter):not(.anim-replay) #main > .page-h {
 .set-row .set-go {
 	flex: 0 0 auto;
 }
+
+/* Ẩn mọi thanh cuộn (vẫn cuộn được) */
+html,
+* {
+	scrollbar-width: none;
+	-ms-overflow-style: none;
+}
+
+*::-webkit-scrollbar {
+	display: none;
+	width: 0;
+	height: 0;
+}

@@ -2559,3 +2559,23 @@ main > section:not(.hero) {
 	content-visibility: auto;
 	contain-intrinsic-size: auto 700px;
 }
+
+/* Ẩn mọi thanh cuộn (vẫn cuộn được bằng chuột / cảm ứng / bàn phím) */
+html,
+* {
+	scrollbar-width: none;
+	-ms-overflow-style: none;
+}
+
+*::-webkit-scrollbar,
+::-webkit-scrollbar {
+	display: none;
+	width: 0;
+	height: 0;
+}
+
+/* Logo + tên thương hiệu sát lề trái màn hình; menu sát lề phải */
+.nav .wrap {
+	width: 100%;
+	padding-inline: clamp(16px, 3vw, 40px);
+}
